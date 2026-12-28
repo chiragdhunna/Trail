@@ -24,6 +24,13 @@ export interface PortfolioImportRow {
   unterminatedQuoteLine?: number;
 }
 
+/** A row can be saved only when it has a symbol and no parsing issues.
+ * Keep the review and confirm gates aligned; batch-level errors are separate.
+ */
+export function isImportablePortfolioRow(row: PortfolioImportRow): boolean {
+  return Boolean(row.symbol) && row.issues.length === 0;
+}
+
 export interface PortfolioImportDraft {
   id: string;
   source: ImportSource;

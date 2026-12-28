@@ -547,6 +547,30 @@ describe('AgentKernelHost', () => {
     } finally { await host.dispose(); }
   });
 
+  it('rejects CSV and paste drafts without valid holdings and keeps mixed imports usable', async () => {
+    const host = new AgentKernelHost();
+    const confirm = async (source: 'csv' | 'paste', text: string) =>
+      host.importConfirm({ draft: await host.importParse({ source, text }), name: '自选' });
+    const header = 'Symbol,Quantity,Cost,Currency\n';
+    try {
+      await confirm('csv', `${header}600519.SH,100,1680,CNY`);
+      const existing = [...savedPortfolios];
+      for (const [source, input] of [
+        ['csv', `${header}600519.SH,,1680,CNY`],
+        ['paste', '600519.SH\t\t1680\tCNY'],
+      ] as const) {
+        await expect(confirm(source, input)).rejects.toMatchObject({ code: 'IMPORT_EMPTY' });
+        expect(savedPortfolios).toEqual(existing);
+      }
+      await confirm('csv', `${header}600519.SH,,1680,CNY\n300750.SZ,200,180.5,CNY`);
+      expect(savedPortfolios.map(({ holdings }) => holdings.map(({ symbol, quantity, costPrice, currency }) =>
+        [symbol, quantity, costPrice, currency]))).toEqual([
+        [['600519.SH', 100, 1680, 'CNY']],
+        [['300750.SZ', 200, 180.5, 'CNY']],
+      ]);
+    } finally { await host.dispose(); }
+  });
+
   it('never saves a pasted cost that an unquoted thousands comma split into two columns', async () => {
     const host = new AgentKernelHost();
     const confirm = async (text: string) => {

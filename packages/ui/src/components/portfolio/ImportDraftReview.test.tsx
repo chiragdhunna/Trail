@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { PortfolioImportDraft, PortfolioImportRow } from '@finagent/core';
+import type { PortfolioImportDraft, PortfolioImportRow, SupportedLocale } from '@finagent/core';
 import { installHappyDom } from '../../test/setupHappyDom';
 import { withI18n } from '../../test/i18n';
 import { ImportDraftReview, confidenceVisual } from './ImportDraftReview';
@@ -42,7 +42,8 @@ function draft(rows: PortfolioImportRow[], warnings: string[] = []): PortfolioIm
 async function render(
   d: PortfolioImportDraft,
   onConfirm: (name: string) => void = () => {},
-  onCancel: () => void = () => {}
+  onCancel: () => void = () => {},
+  locale: SupportedLocale = 'en-US'
 ) {
   const container = document.createElement('div');
   document.body.appendChild(container);
@@ -50,7 +51,8 @@ async function render(
   await act(async () => {
     root.render(
       withI18n(
-        <ImportDraftReview draft={d} onBack={() => {}} onConfirm={onConfirm} onCancel={onCancel} />
+        <ImportDraftReview draft={d} onBack={() => {}} onConfirm={onConfirm} onCancel={onCancel} />,
+        locale
       )
     );
   });
@@ -141,6 +143,32 @@ describe('ImportDraftReview', () => {
       cancelButton?.click();
     });
     expect(canceled).toBe(true);
+  });
+
+  it('blocks all-invalid rows in both locales and keeps mixed rows importable', async () => {
+    for (const [locale, label, warning] of [
+      ['en-US', 'Confirm Import', 'No valid holdings to import.'],
+      ['zh-CN', '确认导入', '没有可导入的有效持仓。'],
+    ] as const) {
+      let confirmations = 0;
+      const invalid = row({ quantity: undefined, issues: ['Quantity missing'] });
+      const { container, root } = await render(draft([invalid]), () => confirmations++, () => {}, locale);
+      try {
+        const confirm = () => Array.from(container.querySelectorAll('button')).find((button) => button.textContent === label)!;
+        expect(confirm().disabled).toBe(true);
+        expect(container.textContent).toContain(warning);
+        await act(async () => confirm().click());
+        expect(confirmations).toBe(0);
+        await act(async () => root.render(withI18n(
+          <ImportDraftReview draft={draft([invalid, row({ symbol: '300750.SZ' })])} onBack={() => {}} onCancel={() => {}} onConfirm={() => confirmations++} />,
+          locale,
+        )));
+        expect(confirm().disabled).toBe(false);
+        expect(container.textContent).not.toContain(warning);
+        await act(async () => confirm().click());
+        expect(confirmations).toBe(1);
+      } finally { await act(async () => root.unmount()); }
+    }
   });
 
   it('disables confirm when there are no rows', async () => {

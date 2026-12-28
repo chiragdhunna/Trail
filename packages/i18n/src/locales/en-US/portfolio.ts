@@ -70,6 +70,7 @@ export const portfolio = {
     columnConfidence: 'Confidence',
     columnIssues: 'Issues',
     noRows: 'No rows were parsed from this input.',
+    noValidRows: 'No valid holdings to import. Fix the input, then click Back and import it again.',
     importing: 'Importing…',
     confirmImport: 'Confirm Import',
     errorUnavailable: 'Import parsing is not available in this build yet.',

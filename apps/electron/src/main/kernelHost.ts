@@ -1,5 +1,5 @@
 import { DecisionModels } from './decisionModels.ts';
-import { decisionLabel } from '@finagent/core';
+import { decisionLabel, isImportablePortfolioRow } from '@finagent/core';
 import { validateStudy, buildSeries } from '@finagent/shared/compare';
 import { AnnouncementSync, discoverTushare, downloadOriginal, FilingStore } from '@finagent/shared/filings';
 import { join } from 'node:path';
@@ -2578,7 +2578,7 @@ export class AgentKernelHost {
       );
     }
     const holdings: Holding[] = rows
-      .filter((row) => row.symbol && row.issues.length === 0)
+      .filter(isImportablePortfolioRow)
       .map((row) => ({
         symbol: row.symbol.toUpperCase(),
         name: row.name ?? '',
@@ -2586,6 +2586,9 @@ export class AgentKernelHost {
         quantity: row.quantity,
         costPrice: row.costPrice,
       }));
+    if (holdings.length === 0) {
+      throw createCodeError('IMPORT_EMPTY', 'Nothing to import — no valid holdings. Fix the input and import it again.');
+    }
     return this.importRepository.create({ name, holdings });
   }
 

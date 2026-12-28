@@ -71,6 +71,7 @@ export const portfolio = {
     columnConfidence: '置信度',
     columnIssues: '问题',
     noRows: '未从输入中解析出任何行。',
+    noValidRows: '没有可导入的有效持仓。请修正输入，然后点击「返回」重新导入。',
     importing: '导入中…',
     confirmImport: '确认导入',
     errorUnavailable: '此版本暂不支持导入解析。',

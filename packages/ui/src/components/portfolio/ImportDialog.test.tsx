@@ -321,6 +321,36 @@ describe('ImportDialog', () => {
     }
   });
 
+  it('returns to the source picker and confirms corrected holdings after an all-invalid paste', async () => {
+    const invalid = row({ symbol: '600519.SH', quantity: undefined, issues: ['Quantity missing'] });
+    const valid = row({ symbol: '600519.SH', quantity: 100, costPrice: 1680, currency: 'CNY' });
+    const confirmed: PortfolioImportDraft[] = [];
+    stubApi({
+      parse: async ({ text }) => ({ ok: true, data: { ...makeDraft(), rows: [text.includes('100') ? valid : invalid] } }),
+      confirm: async ({ draft, name }) => {
+        confirmed.push(draft);
+        return { ok: true, data: { id: 'manual_1', name, holdings: [], updatedAt: 1_000 } };
+      },
+    });
+    const { container, root, click, paste } = await renderReopenable();
+    try {
+      await paste('600519.SH\t\t1680\tCNY');
+      expect(container.textContent).toContain('No valid holdings to import.');
+      const confirm = () => Array.from(container.querySelectorAll('button')).find((button) => button.textContent === 'Confirm Import')!;
+      expect(confirm().disabled).toBe(true);
+      await act(async () => confirm().click());
+      expect(confirmed).toEqual([]);
+      await click('Back');
+      await paste('600519.SH\t100\t1680\tCNY');
+      expect(confirm().disabled).toBe(false);
+      await act(async () => confirm().click());
+      expect(confirmed.map((draft) => draft.rows)).toEqual([[valid]]);
+    } finally {
+      await act(async () => root.unmount());
+      await dom.window.happyDOM.waitUntilComplete();
+    }
+  });
+
   it('runs the full paste → review → confirm flow through the stubbed client', async () => {
     let parsedSource = '';
     let confirmedName = '';

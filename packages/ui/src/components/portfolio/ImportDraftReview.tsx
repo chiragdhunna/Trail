@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { PortfolioImportDraft, PortfolioImportRow } from '@finagent/core';
+import { isImportablePortfolioRow, type PortfolioImportDraft, type PortfolioImportRow } from '@finagent/core';
 import { Button } from '../primitives/Button';
 import { Input } from '../primitives/Input';
 import { formatCurrency, formatNumber } from '@finagent/i18n';
@@ -89,6 +89,7 @@ export const ImportDraftReview: React.FC<ImportDraftReviewProps> = ({
   const { t } = useTranslation();
   const nameRef = useRef<HTMLInputElement>(null);
   const needsReview = draft.rows.some((row) => row.confidence < 1);
+  const hasImportableRows = draft.rows.some(isImportablePortfolioRow);
   const unterminatedQuoteLine = draft.rows.find((row) => row.unterminatedQuoteLine !== undefined)?.unterminatedQuoteLine;
   const sourceKey =
     draft.source === 'paste' ? 'portfolio.import.sourcePasted' : 'portfolio.import.sourceCsv';
@@ -102,6 +103,12 @@ export const ImportDraftReview: React.FC<ImportDraftReviewProps> = ({
       {unterminatedQuoteLine !== undefined && (
         <div className="rounded-[10px] bg-[var(--mac-red)]/12 px-3 py-2 text-[12px] text-foreground/80">
           {t('portfolio.import.unterminatedQuote', { line: unterminatedQuoteLine })}
+        </div>
+      )}
+
+      {draft.rows.length > 0 && !hasImportableRows && unterminatedQuoteLine === undefined && (
+        <div className="rounded-[10px] bg-[var(--mac-red)]/12 px-3 py-2 text-[12px] text-foreground/80">
+          {t('portfolio.import.noValidRows')}
         </div>
       )}
 
@@ -176,7 +183,7 @@ export const ImportDraftReview: React.FC<ImportDraftReviewProps> = ({
         <Button variant="secondary" size="sm" onClick={onCancel} disabled={confirming}>
           {t('common.cancel')}
         </Button>
-        {unterminatedQuoteLine !== undefined && (
+        {(unterminatedQuoteLine !== undefined || !hasImportableRows) && (
           <Button variant="secondary" size="sm" onClick={onBack}>
             {t('common.back')}
           </Button>
@@ -184,7 +191,7 @@ export const ImportDraftReview: React.FC<ImportDraftReviewProps> = ({
         <Button
           size="sm"
           onClick={() => onConfirm(nameRef.current?.value ?? t('portfolio.import.portfolioNameDefault'))}
-          disabled={confirming || draft.rows.length === 0 || unterminatedQuoteLine !== undefined}
+          disabled={confirming || !hasImportableRows || unterminatedQuoteLine !== undefined}
         >
           {confirming ? t('portfolio.import.importing') : t('portfolio.import.confirmImport')}
         </Button>
